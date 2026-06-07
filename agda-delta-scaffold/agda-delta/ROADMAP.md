@@ -2,11 +2,13 @@
 
 ## Current priority order
 
-1. Add richer goal/span attribution beyond the current goal-list parser contract.
-2. Harden interaction lifecycle and failure signaling.
-3. Add dedicated multi-hole regression fixtures for promotion targeting.
-4. Preserve deterministic project traversal and trace-learning semantics.
-5. Make constraints, invariants, preconditions, and postconditions explicit on canonical surfaces.
+1. Keep the upstream interaction reproducer minimal and maintainable.
+2. Prototype external incremental checking so unchanged declarations can be skipped safely.
+3. Specify a sound normalization-cache contract before implementing cache reuse.
+4. Add richer goal/span attribution beyond the current goal-list parser contract.
+5. Harden interaction lifecycle and failure signaling.
+6. Preserve deterministic project traversal and trace-learning semantics.
+7. Make constraints, invariants, preconditions, and postconditions explicit on canonical surfaces.
 
 ## Constraints
 
@@ -47,6 +49,110 @@
 
 ## Deferred work
 
+- Broad upstreaming of the full scaffold before a smaller interaction reproducer exists.
 - Broader protocol coverage beyond the current load/give/replay loop.
 - Hole-bearing examples and protocol-focused regression tests.
 - Richer goal parsing and more complete Agda interaction protocol support.
+
+## Current upstream reduction target
+
+The present upstream question is intentionally narrow:
+
+- can a minimal `agda --interaction-json` client be driven into a timeout or stall by aggressive post-load sequencing
+- while a slightly more disciplined sequence completes quickly on the same file and same Agda binary
+
+The preferred next upstream artifact is an issue-grade reproducer, not a broad scaffold PR.
+
+That reproducer should:
+
+- avoid `zkperf`, HF publication, learning, and bundle machinery
+- keep only the smallest direct-vs-disciplined interaction delta
+- ask whether the behavior is expected, a performance trap, or an Agda issue
+- live in a tiny standalone surface such as `tools/interaction_repro/`
+
+## Semantic-cost roadmap
+
+The current system has already removed a meaningful amount of orchestration waste. The next ceiling is the repeated kernel work that remains after that cleanup.
+
+The governing rule is simple: new work should reduce semantic redundancy rather than add more orchestration features that leave kernel cost unchanged.
+
+## Deep optimization pass: execution roadmap
+
+### Phase 0: measurement baseline
+- Scope:
+  - freeze one or two real benchmark targets
+  - record cold/warm repeated-run timing and output identity
+- Deliverables:
+  - benchmark target list
+  - one repeatable measurement command
+  - one baseline artifact file committed under a narrow tooling surface
+- Promotion gate:
+  - repeated-run variance is low enough that later improvements can be attributed
+
+### Phase 1: external incremental checking
+- Scope:
+  - file-level first, declaration-level only if the file-level model is too coarse
+  - no change to Agda acceptance semantics
+- Deliverables:
+  - fingerprint format
+  - dependency snapshot format
+  - wrapper that reuses prior results only when inputs are unchanged
+- Risks:
+  - stale dependency edges
+  - false cache hits across environment changes
+- Promotion gate:
+  - repeated unchanged runs show measurable wall-time reduction on at least one real target
+  - changed-input runs still invalidate correctly
+
+### Phase 2: normalization-cache contract
+- Scope:
+  - contract first, implementation second
+  - cache keys must encode enough environment identity to avoid unsound reuse
+- Deliverables:
+  - cache-key schema
+  - invalidation rules
+  - one bounded candidate cache surface identified for first implementation
+- Risks:
+  - keys too weak -> unsound reuse
+  - keys too strong -> zero practical reuse
+- Promotion gate:
+  - one candidate cache insertion point is agreed and unambiguous
+
+### Phase 3: structural reuse
+- Scope:
+  - repeated terms, proof fragments, or rewrite shapes only
+  - do not widen into speculative whole-proof compression
+- Deliverables:
+  - one stable fingerprint for repeated shapes
+  - one reuse path that can be measured independently of the rest of the runtime
+- Risks:
+  - reuse overhead exceeds saved work
+  - fingerprint instability across runs
+- Promotion gate:
+  - memory or runtime reduction is measurable on a repeated-shape benchmark
+
+### Phase 4: deeper kernel-adjacent research
+- Lazy or demand-driven elaboration in interaction mode.
+- External proof certificates or replayable proof fragments.
+- These stay deferred until Phases 1 to 3 have produced concrete wins or clear blockers.
+
+## Immediate execution order
+
+1. keep the interaction reproducer small and stable so upstream discussion stays focused
+2. freeze one repeated-run benchmark target for the deep optimization pass
+3. implement external file-level incremental checking
+4. measure whether declaration-level refinement is justified
+5. write the normalization-cache contract before adding any normalization reuse code
+6. only then pursue structural reuse
+
+## Phase 0 frozen baseline
+
+- target: `tools/interaction_repro/cases/Verification/SourceHash.agda`
+- command: `python3 tools/interaction_repro/run_benchmark.py`
+- gate: five back-to-back runs, stable statuses, per-mode elapsed-time CV `<= 0.10`
+
+## Phase 1 first implementation slice
+
+- implement `scripts/incremental_file_run.py`
+- keep scope at file-level only
+- permit skip only when target fingerprint, direct dependency snapshot, command key, and previous successful deterministic result all match

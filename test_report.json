@@ -1,0 +1,14 @@
+{
+  "imports_ok": true,
+  "module_order": [
+    "Test",
+    "ProjectA",
+    "ProjectB"
+  ],
+  "ranked_candidates": [
+    "\u03bb x \u2192 ?",
+    "idNat ?"
+  ],
+  "retrieved_count": 3,
+  "chosen_strategy": "trivial"
+}

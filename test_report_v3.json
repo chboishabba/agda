@@ -1,0 +1,21 @@
+{
+  "imports_ok": true,
+  "dedup_same_hash": true,
+  "canonical_count": 1,
+  "compressed_trace_stats": {
+    "success": 1,
+    "failure": 1,
+    "total_cost_ms": 3,
+    "count": 2
+  },
+  "ranked_candidates": [
+    "idNat ?",
+    "\u03bb x \u2192 ?"
+  ],
+  "memory_aware_strategy": "trivial",
+  "module_order": [
+    "Test",
+    "ProjectA",
+    "ProjectB"
+  ]
+}

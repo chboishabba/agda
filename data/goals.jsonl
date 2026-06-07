@@ -1,0 +1,3 @@
+{"name": "All", "type": "\u2200 {A : Set} \u2192 (A \u2192 Set) \u2192 List A \u2192 Set", "head": "\u2200", "tags": ["A", "Set", "A", "Set", "List", "A", "Set"]}
+{"name": "fst", "type": "{A : Set} {B : A \u2192 Set} \u2192 \u03a3 A B \u2192 A", "head": "{A", "tags": ["A", "Set", "B", "A", "Set", "A", "B", "A"]}
+{"name": "snd", "type": "{A : Set} {B : A \u2192 Set} (p : \u03a3 A B) \u2192 B (proj\u2081 p)", "head": "{A", "tags": ["A", "Set", "B", "A", "Set", "p", "A", "B"]}

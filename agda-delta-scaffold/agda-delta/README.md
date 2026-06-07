@@ -12,11 +12,11 @@ Incremental Agda experimentation scaffold with:
 - deterministic learning from trace history
 
 ## Prioritized roadmap
-- Emit live `zkperf` witness artifacts from the runtime path rather than reconstructing them after the run.
-- Harden interaction lifecycle and failure signaling.
-- Add dedicated multi-hole regression fixtures for promotion targeting.
-- Preserve deterministic project traversal and advisory trace-learning semantics.
-- Keep constraints and contracts explicit on canonical surfaces.
+- Keep the upstream reduction narrow: maintain the minimal interaction reproducer and avoid broad Agda-repo claims.
+- Separate orchestration wins from semantic-cost wins.
+- Prototype incremental checking outside Agda before attempting deep kernel work.
+- Design a sound normalization-cache key before implementing cache reuse.
+- Preserve deterministic project traversal, advisory learning semantics, and explicit contracts on canonical surfaces.
 
 Details live in [`ROADMAP.md`](ROADMAP.md).
 
@@ -70,6 +70,62 @@ Details live in [`ROADMAP.md`](ROADMAP.md).
 - Live witness bundles also summarize memory telemetry at bundle level through RSS fields in `stats.json` and `manifest.json`.
 - When `AGDA_DELTA_RSS_MB_BUDGET` is set, live witness bundles also expose whether peak RSS exceeded that threshold.
 - HF publication refuses bundles whose `zkperf` sample trace does not round-trip exactly.
+- `tools/interaction_repro/` now carries the current upstream reduction artifact: a tiny reproducible interaction-mode benchmark with one copied target, two minimal clients, and an issue draft.
+
+## Upstream interpretation
+
+This scaffold is currently best understood as an experimental evidence surface around Agda interaction behavior, not as a claim that the whole Python runtime should be merged into Agda unchanged.
+
+The strongest current finding is narrower:
+
+- on selected files, a naive `agda --interaction-json` client timed out
+- a more disciplined interaction sequence on the same file and same Agda binary completed quickly
+- the observed difference was not explained by the thin transport wrapper, goal-index load, learning load, or trace writes
+
+That is an interaction-orchestration result, not yet a proven Agda-core speedup.
+
+The maintainer-grade next step is therefore:
+
+- extract a minimal reproducer with one small target and two tiny clients
+- ask whether the behavior is expected interaction usage, a performance trap, or an Agda issue
+- upstream only a smaller issue/docs/code delta if that narrower reproducer justifies it
+
+## Next optimization boundary
+
+The current runtime improvements are mostly orchestration wins: better sequencing, bounded execution, and better evidence surfaces. They do not yet reduce the fundamental Agda cost of normalization, unification, or large transitive elaboration.
+
+The next cost-reduction work therefore needs to target semantic redundancy rather than more runtime control logic:
+
+- incremental checking to avoid re-checking unchanged declarations
+- normalization caching with sound environment-sensitive cache keys
+- DAG-style proof or term reuse to reduce repeated subterm work
+
+Those are the highest-value next directions because they attack repeated kernel work rather than only reducing outer-loop waste.
+
+## Deep optimization pass
+
+The deep optimization pass is now staged explicitly.
+
+### Phase 1: external incremental checking
+- Goal: avoid rerunning unchanged work at file or declaration granularity without changing Agda acceptance semantics.
+- First deliverable: a wrapper that fingerprints inputs, records dependency edges, and skips safe no-op rechecks.
+- Promotion gate: the wrapper must show a measurable reduction in repeated-run wall time on at least one real target while preserving deterministic outcomes.
+
+### Phase 2: normalization-cache contract
+- Goal: define reuse boundaries for normalized terms without unsound cross-environment reuse.
+- First deliverable: a written cache-key contract covering term identity, import/environment identity, and invalidation rules.
+- Promotion gate: the contract must be precise enough to implement one bounded cache surface without ambiguity.
+
+### Phase 3: structural reuse
+- Goal: reduce repeated subterm work and proof-shape duplication.
+- First deliverable: one explicit reuse surface for repeated terms or proof fragments, backed by stable fingerprints.
+- Promotion gate: memory or runtime reduction must be measurable on a repeated-shape target, not only asserted.
+
+### Deferred phases
+- lazy or demand-driven elaboration
+- replayable proof certificates or external proof fragments
+
+The rule for this pass is strict: each phase must produce a narrow measurable artifact before the next phase expands the design.
 
 ## Architecture
 - Whole-system metasystem view: [`docs/architecture/agda-delta-metasystem.puml`](docs/architecture/agda-delta-metasystem.puml)
@@ -94,3 +150,21 @@ python3 scripts/export-zkperf-agda.py testdata/span/SpanTarget.agda --output-dir
 python3 scripts/export-zkperf-agda.py testdata/span/SpanTarget.agda --hf-repo introspector/zkperf
 python3 scripts/check-live-zkperf-roundtrip.py
 ```
+
+## Phase 0 baseline freeze
+
+The deep optimization pass now freezes Phase 0 on one canonical interaction benchmark surface:
+
+- target: `tools/interaction_repro/cases/Verification/SourceHash.agda`
+- command: `python3 tools/interaction_repro/run_benchmark.py`
+- variance gate: five back-to-back runs with stable statuses in both modes and per-mode elapsed-time CV at or below `0.10`
+
+## Phase 1 external incremental checking
+
+The first implementation slice is `scripts/incremental_file_run.py`.
+It provides a conservative file-level skip-or-execute wrapper around the canonical benchmark command using:
+
+- target file fingerprinting
+- direct dependency snapshots
+- canonical command-key hashing
+- safe invalidation on any unresolved or changed state
